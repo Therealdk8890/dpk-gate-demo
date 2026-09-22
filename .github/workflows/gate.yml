@@ -1,0 +1,56 @@
+name: gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  path-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Record golden, matching, and dropped-verify traces
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          python record_traces.py
+
+      - name: Matching path must PASS
+        id: gate_ok
+        uses: Therealdk8890/dprovenancekit-action@v1
+        with:
+          db-path: demo-traces.sqlite
+          golden-context: golden
+          candidate-context: candidate
+          comment: "false"
+          install-spec: dprovenancekit==0.7.1
+
+      - name: Assert matching candidate passed
+        run: |
+          echo "passed=${{ steps.gate_ok.outputs.passed }} level=${{ steps.gate_ok.outputs.regression-level }}"
+          test "${{ steps.gate_ok.outputs.passed }}" = "true"
+
+      - name: Dropped verify must FAIL the gate
+        id: gate_bad
+        uses: Therealdk8890/dprovenancekit-action@v1
+        with:
+          db-path: demo-traces.sqlite
+          golden-context: golden
+          candidate-context: regressed
+          comment: "false"
+          fail-on-regression: "false"
+          install-spec: dprovenancekit==0.7.1
+
+      - name: Assert dropped-verify candidate failed
+        run: |
+          echo "passed=${{ steps.gate_bad.outputs.passed }} level=${{ steps.gate_bad.outputs.regression-level }}"
+          test "${{ steps.gate_bad.outputs.passed }}" = "false"

@@ -1,0 +1,5 @@
+demo-traces.sqlite
+demo-traces.sqlite-shm
+demo-traces.sqlite-wal
+__pycache__/
+.venv/
