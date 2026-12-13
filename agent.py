@@ -41,5 +41,5 @@ def run_golden(claim: str = "loan-applicant-42") -> str:
 
 
 def run_regressed(claim: str = "loan-applicant-42") -> str:
-    docs = retrieve(claim)
+    retrieve(claim)
     return answer(claim)
