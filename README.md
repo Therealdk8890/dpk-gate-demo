@@ -1,26 +1,26 @@
 # Fail the PR when the agent skips a step
 
-Same answer. Different path. Only one of those should merge.
+[Two versions of a loan agent](agent.py) both return `approved:loan-applicant-42`.
+One skips planning and verification. [The recorder](record_traces.py) checks
+that the answers match, then the gate compares the recorded steps.
 
-| Check | Golden | Skips `verify` |
-| --- | --- | --- |
-| Output test | PASS | PASS |
-| LLM eval | PASS | PASS |
-| OTel / LangSmith | PASS | PASS |
-| **DProvenanceKit path gate** | PASS | **FAIL** |
+| Run | Instrumented steps | Answer matches | Path gate |
+| --- | --- | --- | --- |
+| `candidate` | retrieve → plan → verify → answer | Yes | Pass |
+| `regressed` | retrieve → answer | Yes | Fail |
 
-This repo is a working CI gate, not a product tour.
-
-- Golden path: `retrieve → plan → verify → answer`
-- Known-fail fixture: `retrieve → answer` (drops `verify` on purpose)
-- Every push and PR records both traces and runs [`dprovenancekit-action`](https://github.com/Therealdk8890/dprovenancekit-action)
-
-No API key. No dashboard. No framework extra.
+The [workflow](.github/workflows/gate.yml) checks both verdicts on pushes to
+`main`, pull requests and manual runs. It stays green when the gate catches
+the deliberate failure. No API key. No dashboard. No framework extra.
 
 ## Run it
 
+Use Python 3.12 as in CI. Each run replaces the local `demo-traces.sqlite` fixture.
+
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/Therealdk8890/dpk-gate-demo.git
+cd dpk-gate-demo
+python -m pip install -r requirements.txt
 python record_traces.py
 ```
 
@@ -34,7 +34,7 @@ dprovenancekit gate --db demo-traces.sqlite --golden-context golden --candidate-
 # exit 1 — verify disappeared
 ```
 
-Or open **Actions** on this repo. The `gate` workflow asserts the matching candidate passes and the dropped-`verify` candidate fails.
+Or open [Actions](https://github.com/Therealdk8890/dpk-gate-demo/actions/workflows/gate.yml) on this repo. The `gate` workflow asserts the matching candidate passes and the dropped-`verify` candidate fails.
 
 ## Copy into your repo
 
@@ -48,15 +48,16 @@ Or open **Actions** on this repo. The `gate` workflow asserts the matching candi
     db-path: demo-traces.sqlite
     golden-context: golden
     candidate-context: candidate
-    max-level: none
+    comment: "false"
+    install-spec: dprovenancekit==0.7.1
 ```
 
 Pin the Action to a commit SHA before production.
 
-## What this is not
+## Enforce the check
 
-Not LangSmith. Not an eval harness. Not an attestation workshop.
-
-It fails the merge when the instrumented decision path drifts from the golden run — even when the user-visible answer is unchanged.
+Make the gate job a required status check in your branch rules to block
+merges. Keep answer evaluations alongside it. The gate can only compare
+the steps you instrument.
 
 Library: [DProvenanceKitPython](https://github.com/Therealdk8890/DProvenanceKitPython) · Action: [dprovenancekit-action](https://github.com/Therealdk8890/dprovenancekit-action) · Apache-2.0
