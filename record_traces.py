@@ -18,21 +18,20 @@ def main() -> None:
         if stale.exists():
             stale.unlink()
 
-    store = SQLiteTraceStore(TracedEvent, str(DB))
+    with SQLiteTraceStore(TracedEvent, str(DB)) as store:
+        with traced_run(store, context_id="golden"):
+            out_g = run_golden()
+        with traced_run(store, context_id="candidate"):
+            out_c = run_golden()
+        with traced_run(store, context_id="regressed"):
+            out_r = run_regressed()
 
-    with traced_run(store, context_id="golden"):
-        out_g = run_golden()
-    with traced_run(store, context_id="candidate"):
-        out_c = run_golden()
-    with traced_run(store, context_id="regressed"):
-        out_r = run_regressed()
+        if not (out_g == out_c == out_r):
+            raise SystemExit(f"demo broken: outputs diverged {out_g!r} {out_c!r} {out_r!r}")
 
-    if not (out_g == out_c == out_r):
-        raise SystemExit(f"demo broken: outputs diverged {out_g!r} {out_c!r} {out_r!r}")
-
-    runs = {r.context_id: r.run_id for r in store.query_runs(TraceQueryDSL())}
-    if set(runs) != {"golden", "candidate", "regressed"}:
-        raise SystemExit(f"expected three contexts, got {runs}")
+        runs = {r.context_id: r.run_id for r in store.query_runs(TraceQueryDSL())}
+        if set(runs) != {"golden", "candidate", "regressed"}:
+            raise SystemExit(f"expected three contexts, got {runs}")
 
     github_env = os.environ.get("GITHUB_ENV")
     if github_env:
